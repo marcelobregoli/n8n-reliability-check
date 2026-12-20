@@ -1,0 +1,42 @@
+{
+  "file": "demo-workflow.json",
+  "nodes": 3,
+  "summary": {
+    "critical": 1,
+    "high": 2,
+    "medium": 0,
+    "low": 0,
+    "info": 1
+  },
+  "findings": [
+    {
+      "severity": "critical",
+      "code": "hardcoded-api-key",
+      "node": "Create order",
+      "message": "Possible secret embedded in workflow parameters; inspect and rotate if real.",
+      "evidence": "node[Create order].parameters.header"
+    },
+    {
+      "severity": "high",
+      "code": "error-continuation",
+      "node": "Create order",
+      "message": "Node is configured to continue after an error; verify a connected failure path and alerting.",
+      "evidence": "continueOnFail=true"
+    },
+    {
+      "severity": "high",
+      "code": "webhook-no-auth",
+      "node": "Public intake",
+      "message": "Webhook appears to have no node-level authentication; verify upstream access controls.",
+      "evidence": ""
+    },
+    {
+      "severity": "info",
+      "code": "no-error-trigger",
+      "node": "(workflow)",
+      "message": "No Error Trigger node in this export; confirm failures are handled by another workflow or external monitor.",
+      "evidence": ""
+    }
+  ],
+  "disclaimer": "Static heuristic only. Does not execute workflows, inspect runtime state, prove exploitability, or certify reliability. Review findings against the actual n8n version and deployment."
+}
