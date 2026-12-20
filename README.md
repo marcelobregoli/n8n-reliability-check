@@ -1,5 +1,7 @@
 # n8n Reliability Check
 
+[![Tests](https://github.com/marcelobregoli/n8n-reliability-check/actions/workflows/tests.yml/badge.svg)](https://github.com/marcelobregoli/n8n-reliability-check/actions/workflows/tests.yml)
+
 A free, offline-first static checker for exported n8n workflow JSON. It flags possible hardcoded secrets, unauthenticated webhooks, unbounded retry configuration, error-continuation paths, broken connections, duplicate node names, disconnected nodes and missing visible error-trigger handling.
 
 ## Use
