@@ -1,0 +1,12 @@
+{
+  "name": "Demo order intake",
+  "nodes": [
+    {"name": "Public intake", "type": "n8n-nodes-base.webhook", "parameters": {"httpMethod": "POST", "path": "orders", "authentication": "none"}},
+    {"name": "Create order", "type": "n8n-nodes-base.httpRequest", "continueOnFail": true, "retryOnFail": true, "maxTries": 3, "parameters": {"url": "https://api.example.invalid/orders", "header": "api_key = demo-placeholder-token-123456"}},
+    {"name": "Notify owner", "type": "n8n-nodes-base.telegram", "parameters": {"text": "Order received"}}
+  ],
+  "connections": {
+    "Public intake": {"main": [[{"node": "Create order", "type": "main", "index": 0}]]},
+    "Create order": {"main": [[{"node": "Notify owner", "type": "main", "index": 0}]]}
+  }
+}
