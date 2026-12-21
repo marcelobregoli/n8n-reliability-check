@@ -32,6 +32,24 @@ def walk_strings(value, path="$", depth=0):
 def finding(out, severity, code, node, message, evidence=""):
     out.append({"severity": severity, "code": code, "node": node or "(workflow)", "message": message, "evidence": evidence[:180]})
 
+def has_idempotency_key(value, depth=0):
+    """Detect a configured idempotency-key field/header without inspecting its value."""
+    if depth > 30:
+        return False
+    if isinstance(value, dict):
+        for key, child in value.items():
+            normalized = re.sub(r"[^a-z]", "", str(key).lower())
+            if "idempotencykey" in normalized and child not in (None, "", False):
+                return True
+            if str(key).lower() in ("name", "key") and isinstance(child, str):
+                if child.strip().lower().replace("_", "-") == "idempotency-key":
+                    return True
+            if has_idempotency_key(child, depth + 1):
+                return True
+    elif isinstance(value, list):
+        return any(has_idempotency_key(item, depth + 1) for item in value)
+    return False
+
 
 def analyze(doc):
     out=[]
@@ -66,6 +84,14 @@ def analyze(doc):
             wait=n.get("maxTries")
             if not isinstance(wait,int) or wait < 1:
                 finding(out,"medium","retry-bound-unclear",name,"Retry is enabled but maxTries is absent or invalid; confirm the runtime retry bound.")
+            side_effect_text = re.sub(r"([a-z])([A-Z])", r"\1 \2", typ + " " + str(n.get("name", ""))).lower()
+            side_effect_like = any(h in side_effect_text for h in SIDE_EFFECT_HINTS)
+            http_read_only = "httprequest" in typ.lower() and str(params.get("method", "")).upper() in ("GET", "HEAD")
+            if side_effect_like and not http_read_only and not n.get("disabled", False):
+                if has_idempotency_key(params):
+                    finding(out,"medium","retry-idempotency-unverified",name,"A side-effect-like node retries and an idempotency-key field is configured; verify the expression is stable across retries and the destination enforces it.")
+                else:
+                    finding(out,"high","retry-after-side-effect",name,"A side-effect-like node retries without a detectable idempotency key. A timeout or lost response can replay an external effect; use destination-enforced idempotency or reconcile before retrying.")
         if typ.endswith(".webhook") or typ.lower().endswith("webhook"):
             auth=str(params.get("authentication", "none")).lower()
             if auth in ("none", "", "undefined"):
@@ -76,7 +102,7 @@ def analyze(doc):
             for cred_type,cred in creds.items():
                 if isinstance(cred,dict) and not cred.get("name"):
                     finding(out,"medium","credential-reference-unlabelled",name,f"Credential reference for {cred_type} has no visible name.")
-        if not n.get("disabled",False) and any(h in (typ+" "+str(n.get("name",""))).lower() for h in SIDE_EFFECT_HINTS):
+        if not n.get("disabled",False) and any(h in re.sub(r"([a-z])([A-Z])", r"\1 \2", typ+" "+str(n.get("name",""))).lower() for h in SIDE_EFFECT_HINTS):
             if n.get("executeOnce") is True:
                 finding(out,"info","execute-once-side-effect",name,"Side-effect-like node is executeOnce; verify this matches intended per-item behavior.")
     # Validate connection references and detect unreachable/orphan nodes conservatively.
