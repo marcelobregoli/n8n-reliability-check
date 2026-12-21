@@ -2,10 +2,11 @@
 
 [![Tests](https://github.com/marcelobregoli/n8n-reliability-check/actions/workflows/tests.yml/badge.svg)](https://github.com/marcelobregoli/n8n-reliability-check/actions/workflows/tests.yml)
 
-A free, offline-first static checker for exported n8n workflow JSON. It flags possible hardcoded secrets, unauthenticated webhooks, unbounded retry configuration, error-continuation paths, broken connections, duplicate node names, disconnected nodes and missing visible error-trigger handling.
+A free, offline-first static checker for exported n8n workflow JSON. It flags possible hardcoded secrets, unauthenticated webhooks, unbounded retries, retries on side-effect-like nodes without detectable idempotency keys, error-continuation paths, broken connections, duplicate node names, disconnected nodes and missing visible error-trigger handling.
+A retry warning is a static heuristic, not proof of duplicate delivery. A high finding means a retry-enabled node resembles a common external side effect and no idempotency-key field was detected; a medium finding means a key field exists but its stability and destination-side enforcement cannot be verified. HTTP Request GET/HEAD nodes are excluded. Custom nodes, indirect effects and provider-specific semantics may be missed.
+A retry warning is a static heuristic, not proof of duplicate delivery. A high finding means a retry-enabled node resembles a common external side effect and no idempotency-key field was detected; a medium finding means a key field exists but its stability and destination-side enforcement cannot be verified. HTTP Request GET/HEAD nodes are excluded. Custom nodes, indirect effects and provider-specific semantics may be missed.
 
 ## Use
-
 ```bash
 python3 check.py workflow.json
 python3 check.py workflow.json --json
