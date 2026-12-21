@@ -26,4 +26,18 @@ class TestChecker(unittest.TestCase):
  def test_secret_value_not_in_finding_text(self):
   f=m.analyze({'nodes':[{'name':'HTTP','type':'x','parameters':{'header':'api_key = abcdefghijklmnop'}}]})
   self.assertNotIn('abcdefghijklmnop',str(f))
+ def test_retrying_side_effect_without_idempotency_is_high(self):
+  node={'name':'HTTP Request','type':'n8n-nodes-base.httpRequest','retryOnFail':True,'maxTries':3,'parameters':{'method':'POST'}}
+  f=m.analyze({'nodes':[node]})
+  self.assertIn('retry-after-side-effect',[x['code'] for x in f])
+  self.assertEqual(next(x for x in f if x['code']=='retry-after-side-effect')['severity'],'high')
+ def test_retrying_side_effect_with_key_is_unverified_not_high(self):
+  node={'name':'HTTP Request','type':'n8n-nodes-base.httpRequest','retryOnFail':True,'maxTries':3,'parameters':{'method':'POST','headerParameters':{'parameters':[{'name':'Idempotency-Key','value':'={{ $json.eventId }}'}]}}}
+  f=m.analyze({'nodes':[node]})
+  self.assertIn('retry-idempotency-unverified',[x['code'] for x in f])
+  self.assertNotIn('retry-after-side-effect',[x['code'] for x in f])
+ def test_read_only_http_retry_is_not_side_effect_warning(self):
+  node={'name':'HTTP Request','type':'n8n-nodes-base.httpRequest','retryOnFail':True,'maxTries':3,'parameters':{'method':'GET'}}
+  f=m.analyze({'nodes':[node]})
+  self.assertNotIn('retry-after-side-effect',[x['code'] for x in f])
 if __name__=='__main__': unittest.main()
