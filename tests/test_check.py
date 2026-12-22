@@ -40,4 +40,19 @@ class TestChecker(unittest.TestCase):
   node={'name':'HTTP Request','type':'n8n-nodes-base.httpRequest','retryOnFail':True,'maxTries':3,'parameters':{'method':'GET'}}
   f=m.analyze({'nodes':[node]})
   self.assertNotIn('retry-after-side-effect',[x['code'] for x in f])
+ def test_volatile_now_idempotency_key_is_high(self):
+  node={'name':'HTTP Request','type':'n8n-nodes-base.httpRequest','retryOnFail':True,'maxTries':3,'parameters':{'method':'POST','headerParameters':{'parameters':[{'name':'Idempotency-Key','value':'={{ $now.toMillis() }}'}]}}}
+  f=m.analyze({'nodes':[node]})
+  self.assertIn('retry-idempotency-unstable',[x['code'] for x in f])
+  self.assertNotIn('retry-idempotency-unverified',[x['code'] for x in f])
+  self.assertEqual(next(x for x in f if x['code']=='retry-idempotency-unstable')['severity'],'high')
+ def test_random_uuid_idempotency_key_is_high(self):
+  node={'name':'HTTP Request','type':'n8n-nodes-base.httpRequest','retryOnFail':True,'maxTries':3,'parameters':{'method':'POST','headerParameters':{'parameters':[{'name':'Idempotency-Key','value':'={{ crypto.randomUUID() }}'}]}}}
+  f=m.analyze({'nodes':[node]})
+  self.assertIn('retry-idempotency-unstable',[x['code'] for x in f])
+ def test_execution_event_key_remains_unverified_not_unstable(self):
+  node={'name':'HTTP Request','type':'n8n-nodes-base.httpRequest','retryOnFail':True,'maxTries':3,'parameters':{'method':'POST','headerParameters':{'parameters':[{'name':'Idempotency-Key','value':'={{ $json.eventId }}'}]}}}
+  f=m.analyze({'nodes':[node]})
+  self.assertIn('retry-idempotency-unverified',[x['code'] for x in f])
+  self.assertNotIn('retry-idempotency-unstable',[x['code'] for x in f])
 if __name__=='__main__': unittest.main()

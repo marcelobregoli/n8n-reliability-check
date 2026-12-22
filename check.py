@@ -14,6 +14,7 @@ SECRET_PATTERNS = [
     ("bearer-token", re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{16,}")),
 ]
 SIDE_EFFECT_HINTS = ("http request", "gmail", "send email", "telegram", "slack", "discord", "postgres", "mysql", "mongo", "hubspot", "salesforce", "stripe", "shopify", "webhook")
+VOLATILE_IDEMPOTENCY_VALUE = re.compile(r"(?i)(\$(?:now|today)\b|\bDate\.now\s*\(|\bnew\s+Date\s*\(|\bMath\.random\s*\(|\b(?:crypto\.)?randomUUID\s*\()")
 
 
 def walk_strings(value, path="$", depth=0):
@@ -49,6 +50,29 @@ def has_idempotency_key(value, depth=0):
     elif isinstance(value, list):
         return any(has_idempotency_key(item, depth + 1) for item in value)
     return False
+
+
+def idempotency_key_values(value, depth=0):
+    """Yield configured idempotency-key values without exposing them in findings."""
+    if depth > 30:
+        return
+    if isinstance(value, dict):
+        for key, child in value.items():
+            normalized = re.sub(r"[^a-z]", "", str(key).lower())
+            if "idempotencykey" in normalized and child not in (None, "", False):
+                yield child
+            if str(key).lower() in ("name", "key") and isinstance(child, str):
+                if child.strip().lower().replace("_", "-") == "idempotency-key" and isinstance(value.get("value"), (str, int, float)):
+                    yield value["value"]
+            yield from idempotency_key_values(child, depth + 1)
+    elif isinstance(value, list):
+        for item in value:
+            yield from idempotency_key_values(item, depth + 1)
+
+
+def has_volatile_idempotency_key(value):
+    """Flag clearly time/random-derived keys that change when a node is retried."""
+    return any(isinstance(item, str) and VOLATILE_IDEMPOTENCY_VALUE.search(item) for item in idempotency_key_values(value))
 
 
 def analyze(doc):
@@ -89,7 +113,10 @@ def analyze(doc):
             http_read_only = "httprequest" in typ.lower() and str(params.get("method", "")).upper() in ("GET", "HEAD")
             if side_effect_like and not http_read_only and not n.get("disabled", False):
                 if has_idempotency_key(params):
-                    finding(out,"medium","retry-idempotency-unverified",name,"A side-effect-like node retries and an idempotency-key field is configured; verify the expression is stable across retries and the destination enforces it.")
+                    if has_volatile_idempotency_key(params):
+                        finding(out,"high","retry-idempotency-unstable",name,"A configured idempotency key uses a time- or random-derived value that can change on retry, defeating deduplication; use a stable event or execution identifier and destination-side enforcement.")
+                    else:
+                        finding(out,"medium","retry-idempotency-unverified",name,"A side-effect-like node retries and an idempotency-key field is configured; verify the expression is stable across retries and the destination enforces it.")
                 else:
                     finding(out,"high","retry-after-side-effect",name,"A side-effect-like node retries without a detectable idempotency key. A timeout or lost response can replay an external effect; use destination-enforced idempotency or reconcile before retrying.")
         if typ.endswith(".webhook") or typ.lower().endswith("webhook"):
