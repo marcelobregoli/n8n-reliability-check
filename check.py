@@ -101,6 +101,13 @@ def analyze(doc):
             for code,pat in SECRET_PATTERNS:
                 if pat.search(s):
                     finding(out,"critical",code,name,"Possible secret embedded in workflow parameters; inspect and rotate if real.",path)
+        # HTTP Request timeout defaults vary by node version/runtime. An explicit
+        # bound makes the intended upstream latency budget reviewable in exports.
+        if typ.lower() == "n8n-nodes-base.httprequest":
+            options = params.get("options", {}) if isinstance(params, dict) else {}
+            timeout = options.get("timeout") if isinstance(options, dict) else None
+            if timeout in (None, ""):
+                finding(out,"medium","http-timeout-implicit",name,"HTTP Request has no explicit timeout; runtime defaults vary by node version and can leave executions waiting longer than the workflow's intended latency budget. Set a bounded timeout appropriate to the upstream service.")
         # Explicitly configured continue-on-fail hides errors unless downstream handling exists.
         if n.get("continueOnFail") is True or n.get("onError") in ("continueRegularOutput","continueErrorOutput"):
             finding(out,"high","error-continuation",name,"Node is configured to continue after an error; verify a connected failure path and alerting.",str(n.get("onError") or "continueOnFail=true"))

@@ -6,6 +6,16 @@ class TestChecker(unittest.TestCase):
  def test_secret_detected(self):
   f=m.analyze({'nodes':[{'name':'HTTP','type':'n8n-nodes-base.httpRequest','parameters':{'header':'api_key = abcdefghijklmnop'}}]})
   self.assertIn('hardcoded-api-key',[x['code'] for x in f])
+ def test_http_request_without_explicit_timeout_is_medium(self):
+  f=m.analyze({'nodes':[{'name':'API','type':'n8n-nodes-base.httpRequest','parameters':{'method':'GET','url':'https://api.example.test'}}]})
+  finding=next(x for x in f if x['code']=='http-timeout-implicit')
+  self.assertEqual(finding['severity'],'medium')
+ def test_http_request_with_explicit_timeout_is_not_flagged(self):
+  f=m.analyze({'nodes':[{'name':'API','type':'n8n-nodes-base.httpRequest','parameters':{'method':'GET','options':{'timeout':12000}}}]})
+  self.assertNotIn('http-timeout-implicit',[x['code'] for x in f])
+ def test_non_http_node_is_not_flagged_for_timeout(self):
+  f=m.analyze({'nodes':[{'name':'Transform','type':'n8n-nodes-base.set','parameters':{}}]})
+  self.assertNotIn('http-timeout-implicit',[x['code'] for x in f])
  def test_webhook_auth(self):
   f=m.analyze({'nodes':[{'name':'Hook','type':'n8n-nodes-base.webhook','parameters':{'authentication':'none'}}]})
   self.assertIn('webhook-no-auth',[x['code'] for x in f])
