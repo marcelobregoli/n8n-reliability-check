@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    {
+      "name": "Send customer email",
+      "type": "n8n-nodes-base.emailSend",
+      "retryOnFail": false,
+      "parameters": {
+        "toEmail": "={{ $json.email }}",
+        "subject": "Receipt"
+      }
+    }
+  ],
+  "connections": {}
+}

@@ -46,6 +46,18 @@ class TestChecker(unittest.TestCase):
   f=m.analyze({'nodes':[node]})
   self.assertIn('retry-idempotency-unverified',[x['code'] for x in f])
   self.assertNotIn('retry-after-side-effect',[x['code'] for x in f])
+ def test_email_send_positive_fixture_flags_retry_risk(self):
+  fixture=Path(__file__).parents[1]/'examples'/'email-send-retry-risk.json'
+  f=m.analyze(__import__('json').loads(fixture.read_text()))
+  self.assertIn('retry-after-side-effect',[x['code'] for x in f])
+ def test_email_send_negative_fixture_without_retry_is_clean(self):
+  fixture=Path(__file__).parents[1]/'examples'/'email-send-no-retry.json'
+  f=m.analyze(__import__('json').loads(fixture.read_text()))
+  self.assertNotIn('retry-after-side-effect',[x['code'] for x in f])
+ def test_disabled_email_send_retry_is_not_flagged_for_retry_risk(self):
+  node={'name':'Send customer email','type':'n8n-nodes-base.emailSend','retryOnFail':True,'disabled':True,'parameters':{}}
+  f=m.analyze({'nodes':[node]})
+  self.assertNotIn('retry-after-side-effect',[x['code'] for x in f])
  def test_read_only_http_retry_is_not_side_effect_warning(self):
   node={'name':'HTTP Request','type':'n8n-nodes-base.httpRequest','retryOnFail':True,'maxTries':3,'parameters':{'method':'GET'}}
   f=m.analyze({'nodes':[node]})

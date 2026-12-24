@@ -13,7 +13,7 @@ SECRET_PATTERNS = [
     ("private-key-material", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
     ("bearer-token", re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{16,}")),
 ]
-SIDE_EFFECT_HINTS = ("http request", "gmail", "send email", "telegram", "slack", "discord", "postgres", "mysql", "mongo", "hubspot", "salesforce", "stripe", "shopify", "webhook")
+SIDE_EFFECT_HINTS = ("http request", "gmail", "send email", "email send", "smtp", "telegram", "slack", "discord", "postgres", "mysql", "mongo", "hubspot", "salesforce", "stripe", "shopify", "webhook")
 VOLATILE_IDEMPOTENCY_VALUE = re.compile(r"(?i)(\$(?:now|today)\b|\bDate\.now\s*\(|\bnew\s+Date\s*\(|\bMath\.random\s*\(|\b(?:crypto\.)?randomUUID\s*\()")
 
 
